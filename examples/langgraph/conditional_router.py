@@ -2,13 +2,15 @@
 
 import asyncio
 import os
+import sys
 from typing import Literal
 
+import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from typing_extensions import TypedDict
 
-from langchain_opengp import ChatOpenGP
+from langchain_opengp import ChatOpenGP, OpenGPError
 
 
 class WorkflowState(TypedDict):
@@ -26,7 +28,7 @@ def build_router_graph(model):
         )
         reply = await model.ainvoke(
             [SystemMessage(content=prompt), HumanMessage(content=state["query"])],
-            max_tokens=16,
+            max_tokens=128,
         )
         text = reply.content.strip().lower()
         route: Literal["quick", "detailed"] = "detailed" if "detailed" in text else "quick"
@@ -67,22 +69,33 @@ def build_router_graph(model):
 
 
 async def main():
-    model = ChatOpenGP(
-        model=os.environ["OPENGP_MODEL"],
-        base_url=os.getenv("OPENGP_BASE_URL", "http://127.0.0.1:8080/v1"),
-    )
-    model.check_connection()
-    app = build_router_graph(model)
+    model_name = os.getenv("OPENGP_MODEL")
+    if not model_name:
+        print("Error: set OPENGP_MODEL before running this example.", file=sys.stderr)
+        raise SystemExit(1)
 
-    for query in (
-        "What is the capital of France?",
-        "Explain how TCP handshakes work and why they matter.",
-    ):
-        result = await app.ainvoke({"query": query})
-        print(f"Query: {query}")
-        print(f"Route: {result['route']}")
-        print(f"Answer:\n{result['answer']}\n")
+    model = ChatOpenGP(
+        model=model_name,
+        base_url=os.getenv("OPENGP_BASE_URL", "http://127.0.0.1:8080/v1"),
+        max_tokens=512,
+        enable_thinking=False,
+    )
+    try:
+        model.check_connection()
+        app = build_router_graph(model)
+        for query in (
+            "What is the capital of France?",
+            "Explain how TCP handshakes work and why they matter.",
+        ):
+            result = await app.ainvoke({"query": query})
+            print(f"Query: {query}")
+            print(f"Route: {result['route']}")
+            print(f"Answer:\n{result['answer']}\n")
+    except (OpenGPError, httpx.HTTPError) as exc:
+        print(f"Router example failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
+

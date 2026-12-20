@@ -2,13 +2,15 @@
 
 import asyncio
 import os
+import sys
 
+import httpx
 from langchain_core.tools import tool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from pydantic import BaseModel, ConfigDict, Field
 
-from langchain_opengp import ChatOpenGP
+from langchain_opengp import ChatOpenGP, OpenGPError
 
 
 class Factors(BaseModel):
@@ -63,12 +65,26 @@ def build_agent(model, *, max_turns=5, max_calls=10, tool_timeout=10, max_bytes=
 
 
 async def main():
-    model = ChatOpenGP(model=os.environ["OPENGP_MODEL"], tool_protocol="native",
-                       base_url=os.getenv("OPENGP_BASE_URL", "http://127.0.0.1:8080/v1"))
-    model.check_connection()
-    result = await build_agent(model).ainvoke(
-        {"messages": [("user", "Use multiply to calculate 1500 times 25.")]})
-    print(result["messages"][-1].content)
+    model_name = os.getenv("OPENGP_MODEL")
+    if not model_name:
+        print("Error: set OPENGP_MODEL before running this example.", file=sys.stderr)
+        raise SystemExit(1)
+
+    model = ChatOpenGP(
+        model=model_name,
+        tool_protocol="native",
+        enable_thinking=False,
+        base_url=os.getenv("OPENGP_BASE_URL", "http://127.0.0.1:8080/v1"),
+    )
+    try:
+        model.check_connection()
+        result = await build_agent(model).ainvoke(
+            {"messages": [("user", "Use multiply to calculate 1500 times 20.")]}
+        )
+        print(result["messages"][-1].content)
+    except (OpenGPError, httpx.HTTPError, RuntimeError, PermissionError) as exc:
+        print(f"Calculator agent failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

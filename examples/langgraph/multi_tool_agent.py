@@ -3,14 +3,16 @@
 import asyncio
 import json
 import os
+import sys
 from typing import Literal
 
+import httpx
 from langchain_core.tools import tool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from pydantic import BaseModel, ConfigDict, Field
 
-from langchain_opengp import ChatOpenGP
+from langchain_opengp import ChatOpenGP, OpenGPError
 
 
 class TemperatureInput(BaseModel):
@@ -114,21 +116,31 @@ def build_agent(model, *, max_turns=6, max_calls=4, tool_timeout=10, max_bytes=4
 
 
 async def main():
+    model_name = os.getenv("OPENGP_MODEL")
+    if not model_name:
+        print("Error: set OPENGP_MODEL before running this example.", file=sys.stderr)
+        raise SystemExit(1)
+
     model = ChatOpenGP(
-        model=os.environ["OPENGP_MODEL"],
+        model=model_name,
         base_url=os.getenv("OPENGP_BASE_URL", "http://127.0.0.1:8080/v1"),
         tool_protocol="native",
+        enable_thinking=False,
     )
-    model.check_connection()
-    agent = build_agent(model)
-
-    prompt = (
-        "Look up order ORD-101, then calculate its final price if a 15% discount is applied."
-    )
-    result = await agent.ainvoke({"messages": [("user", prompt)]})
-    print("Turns:", result.get("turns"), "Calls:", result.get("calls", 0))
-    print("Answer:", result["messages"][-1].content)
+    try:
+        model.check_connection()
+        agent = build_agent(model)
+        prompt = (
+            "Look up order ORD-101, then calculate its final price if a 15% discount is applied."
+        )
+        result = await agent.ainvoke({"messages": [("user", prompt)]})
+        print("Turns:", result.get("turns"), "Calls:", result.get("calls", 0))
+        print("Answer:", result["messages"][-1].content)
+    except (OpenGPError, httpx.HTTPError, RuntimeError, PermissionError) as exc:
+        print(f"Multi-tool agent failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
+

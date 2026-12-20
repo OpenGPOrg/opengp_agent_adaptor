@@ -2,14 +2,16 @@
 
 import asyncio
 import os
+import sys
 
+import httpx
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from pydantic import BaseModel, ConfigDict, Field
 
-from langchain_opengp import ChatOpenGP
+from langchain_opengp import ChatOpenGP, OpenGPError
 
 
 class NoticeInput(BaseModel):
@@ -42,38 +44,49 @@ def build_approval_agent(model):
 
 
 async def main():
+    model_name = os.getenv("OPENGP_MODEL")
+    if not model_name:
+        print("Error: set OPENGP_MODEL before running this example.", file=sys.stderr)
+        raise SystemExit(1)
+
     model = ChatOpenGP(
-        model=os.environ["OPENGP_MODEL"],
+        model=model_name,
         base_url=os.getenv("OPENGP_BASE_URL", "http://127.0.0.1:8080/v1"),
         tool_protocol="native",
+        enable_thinking=False,
     )
-    model.check_connection()
+    try:
+        model.check_connection()
 
-    agent = build_approval_agent(model)
-    config = {"configurable": {"thread_id": "approval-1"}}
+        agent = build_approval_agent(model)
+        config = {"configurable": {"thread_id": "approval-1"}}
 
-    # Step 1: Run until the graph interrupts before executing a tool.
-    await agent.ainvoke(
-        {"messages": [("user", "Send a notice to Alice saying the build passed.")]},
-        config=config,
-    )
+        # Step 1: Run until the graph interrupts before executing a tool.
+        await agent.ainvoke(
+            {"messages": [("user", "Send a notice to Alice saying the build passed.")]},
+            config=config,
+        )
 
-    snapshot = agent.get_state(config)
-    if not snapshot.next:
-        print("Model answered directly:", snapshot.values["messages"][-1].content)
-        return
+        snapshot = agent.get_state(config)
+        if not snapshot.next:
+            print("Model answered directly:", snapshot.values["messages"][-1].content)
+            return
 
-    pending = snapshot.values["messages"][-1].tool_calls
-    print("Pending tool call awaiting approval:", pending)
-    answer = input("Approve execution? [y/N]: ").strip().lower()
-    if answer not in ("y", "yes"):
-        print("Aborted by user.")
-        return
+        pending = snapshot.values["messages"][-1].tool_calls
+        print("Pending tool call awaiting approval:", pending)
+        answer = input("Approve execution? [y/N]: ").strip().lower()
+        if answer not in ("y", "yes"):
+            print("Aborted by user.")
+            return
 
-    # Step 2: Resume from the checkpoint by passing None as input.
-    final = await agent.ainvoke(None, config=config)
-    print("Final answer:", final["messages"][-1].content)
+        # Step 2: Resume from the checkpoint by passing None as input.
+        final = await agent.ainvoke(None, config=config)
+        print("Final answer:", final["messages"][-1].content)
+    except (OpenGPError, httpx.HTTPError) as exc:
+        print(f"Approval agent failed: {exc}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
+
