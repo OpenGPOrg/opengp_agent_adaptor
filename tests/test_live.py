@@ -3,7 +3,7 @@
 import os
 import unittest
 
-from examples.calculator_graph import build_agent
+from examples.langgraph.calculator_graph import build_agent
 from langchain_opengp import ChatOpenGP
 from scripts.probe import probe
 

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import httpx
 
-from examples.calculator_graph import build_agent
+from examples.langgraph.calculator_graph import build_agent
 from langchain_opengp import ChatOpenGP
 
 

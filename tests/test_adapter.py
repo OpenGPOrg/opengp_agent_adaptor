@@ -6,7 +6,7 @@ from unittest.mock import patch
 import httpx
 from langchain_core.messages import AIMessage, ToolMessage
 
-from examples.calculator_graph import build_agent, multiply
+from examples.langgraph.calculator_graph import build_agent, multiply
 from langchain_opengp import ChatOpenGP, ContextError, InferenceError, ProtocolError
 from scripts.probe import probe
 
