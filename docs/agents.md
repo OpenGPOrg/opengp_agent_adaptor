@@ -87,6 +87,7 @@ Additional scripts in `examples/` exercise different parts of the adapter and La
 | [streaming_memory_chat.py](../examples/langgraph/streaming_memory_chat.py) | Multi-turn conversation with `MemorySaver` checkpointing and `astream(..., stream_mode="messages")` | No |
 | [human_in_the_loop.py](../examples/langgraph/human_in_the_loop.py) | `MemorySaver` with `interrupt_before=["tools"]` to approve a tool call before execution | Yes |
 | [conditional_router.py](../examples/langgraph/conditional_router.py) | Multi-node classification and conditional branching workflow | No |
+| [chatbot_ui.py](../examples/langgraph/chatbot_ui.py) | Browser chat UI with sliding-window memory, SQLite note tools (`save_note`, `read_notes`, `delete_note`), `calculate` and `get_current_time` | Yes |
 
 Run any example from `agentic-adapter/` with `OPENGP_MODEL` (and `OPENGP_BASE_URL` if not `http://127.0.0.1:8080/v1`) set:
 

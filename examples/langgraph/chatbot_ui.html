@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenGP Agentic Chatbot</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171a23;
+      --panel-alt: #1e222e;
+      --border: #2b3142;
+      --text: #e6e9f0;
+      --muted: #939bb0;
+      --accent: #4f8cff;
+      --accent-hover: #3b76e6;
+      --tool-bg: #162238;
+      --tool-border: #2b4570;
+      --error-bg: #35181d;
+      --error-border: #7a2e3a;
+      --ok: #38c172;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+    }
+    @media (max-width: 860px) {
+      body { grid-template-columns: 1fr; }
+      aside { display: none; }
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      border-right: 1px solid var(--border);
+    }
+    header {
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+    }
+    .btn {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 500;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg {
+      max-width: 78%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      line-height: 1.48;
+      font-size: 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error {
+      align-self: flex-start;
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: #ffb8c0;
+    }
+    .tools-wrap {
+      align-self: flex-start;
+      max-width: 78%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tool-card {
+      background: var(--tool-bg);
+      border: 1px solid var(--tool-border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #c8dcff;
+    }
+    .tool-card strong { color: #7db0ff; }
+    .prompts {
+      padding: 8px 20px 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    form {
+      padding: 14px 20px;
+      display: flex;
+      gap: 10px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    aside {
+      background: var(--panel);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    .card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .kv {
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 0;
+    }
+    .kv span:first-child { color: var(--muted); }
+    .kv span:last-child {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .note-item {
+      border-top: 1px solid var(--border);
+      padding: 8px 0;
+      font-size: 12px;
+    }
+    .note-item:first-child { border-top: none; padding-top: 0; }
+    .note-title { font-weight: 600; color: #9fc2ff; }
+    .note-body { color: var(--text); margin-top: 2px; }
+    .note-meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .empty { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1><span class="dot"></span> OpenGP Agentic Chatbot</h1>
+      <button id="newChatBtn" class="btn" type="button">New Chat</button>
+    </header>
+    <div id="messages">
+      <div class="msg assistant">Hi! I have sliding-window memory and local tools for SQLite notes, current time, and arithmetic. Ask me anything or try a quick prompt below.</div>
+    </div>
+    <div class="prompts">
+      <button class="chip" type="button">Save a note titled "standup" saying "Demo at 10am"</button>
+      <button class="chip" type="button">List my saved notes</button>
+      <button class="chip" type="button">Calculate (145 * 32) + 18</button>
+      <button class="chip" type="button">What is the current time?</button>
+    </div>
+    <form id="chatForm">
+      <input id="promptInput" type="text" placeholder="Type a message..." autocomplete="off" required />
+      <button id="sendBtn" class="btn btn-primary" type="submit">Send</button>
+    </form>
+  </main>
+
+  <aside>
+    <div class="card">
+      <h2>Session</h2>
+      <div class="kv"><span>Model</span><span id="metaModel">-</span></div>
+      <div class="kv"><span>Window</span><span id="metaWindow">-</span></div>
+      <div class="kv"><span>Thread</span><span id="metaThread">-</span></div>
+      <div class="kv"><span>In Window</span><span id="metaCount">0 msgs</span></div>
+    </div>
+    <div class="card">
+      <h2>SQLite Notes</h2>
+      <div id="notesList" class="empty">No notes saved yet.</div>
+    </div>
+  </aside>
+
+  <script>
+    const messagesEl = document.getElementById("messages");
+    const formEl = document.getElementById("chatForm");
+    const inputEl = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const newChatBtn = document.getElementById("newChatBtn");
+    const notesListEl = document.getElementById("notesList");
+
+    let threadId = "ui-" + Math.random().toString(36).slice(2, 10);
+    document.getElementById("metaThread").textContent = threadId;
+
+    function addBubble(text, cls) {
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    function addTools(events) {
+      if (!events || !events.length) return;
+      const wrap = document.createElement("div");
+      wrap.className = "tools-wrap";
+      for (const ev of events) {
+        const card = document.createElement("div");
+        card.className = "tool-card";
+        card.innerHTML =
+          `<strong>tool:</strong> ${escapeHtml(ev.name)}(${escapeHtml(JSON.stringify(ev.args))})<br>` +
+          `<strong>result:</strong> ${escapeHtml(ev.output)}`;
+        wrap.appendChild(card);
+      }
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    }
+
+    async function refreshHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        document.getElementById("metaModel").textContent = data.model || "-";
+        document.getElementById("metaWindow").textContent = (data.window_size || "-") + " msgs";
+      } catch (_) {}
+    }
+
+    async function refreshNotes() {
+      try {
+        const res = await fetch("/api/notes");
+        const data = await res.json();
+        const notes = data.notes || [];
+        if (!notes.length) {
+          notesListEl.className = "empty";
+          notesListEl.textContent = "No notes saved yet.";
+          return;
+        }
+        notesListEl.className = "";
+        notesListEl.innerHTML = notes.map((n) => `
+          <div class="note-item">
+            <div class="note-title">${escapeHtml(n.title)}</div>
+            <div class="note-body">${escapeHtml(n.content)}</div>
+            <div class="note-meta">${escapeHtml(n.updated_at)}</div>
+          </div>
+        `).join("");
+      } catch (_) {}
+    }
+
+    async function sendMessage(text) {
+      addBubble(text, "user");
+      inputEl.value = "";
+      sendBtn.disabled = true;
+      const thinking = addBubble("Thinking...", "assistant");
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, thread_id: threadId }),
+        });
+        const data = await res.json();
+        thinking.remove();
+        if (!res.ok || data.error) {
+          addBubble("Error: " + (data.error || res.statusText), "error");
+        } else {
+          addTools(data.tool_events);
+          addBubble(data.reply || "(empty response)", "assistant");
+          if (typeof data.window_messages === "number") {
+            document.getElementById("metaCount").textContent = data.window_messages + " msgs";
+          }
+          await refreshNotes();
+        }
+      } catch (err) {
+        thinking.remove();
+        addBubble("Request failed: " + err.message, "error");
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    }
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (text) sendMessage(text);
+    });
+
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => sendMessage(chip.textContent));
+    }
+
+    newChatBtn.addEventListener("click", () => {
+      threadId = "ui-" + Math.random().toString(36).slice(2, 10);
+      document.getElementById("metaThread").textContent = threadId;
+      document.getElementById("metaCount").textContent = "0 msgs";
+      messagesEl.innerHTML = "";
+      addBubble("Started a fresh conversation thread.", "assistant");
+    });
+
+    refreshHealth();
+    refreshNotes();
+  </script>
+</body>
+</html>
