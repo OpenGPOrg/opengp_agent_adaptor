@@ -7,12 +7,13 @@ import sys
 from typing import Literal
 
 import httpx
+from langchain_core.messages import SystemMessage
 from langchain_core.tools import tool
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from pydantic import BaseModel, ConfigDict, Field
 
-from langchain_opengp import ChatOpenGP, OpenGPError
+from langchain_opengp import ChatOpenGP, OpenGPError, ProtocolError
 
 
 class TemperatureInput(BaseModel):
@@ -79,7 +80,21 @@ class AgentState(MessagesState):
     calls: int
 
 
-def build_agent(model, *, max_turns=6, max_calls=4, tool_timeout=10, max_bytes=4096):
+_SYSTEM_PROMPT = (
+    "You are a helpful assistant. When calling a tool, use the exact tool name: "
+    "convert_temperature, lookup_order, or calculate_discount."
+)
+
+
+def build_agent(
+    model,
+    *,
+    max_turns=6,
+    max_calls=4,
+    tool_timeout=10,
+    max_bytes=4096,
+    max_protocol_retries=2,
+):
     tools = [convert_temperature, lookup_order, calculate_discount]
     bound = model.bind_tools(tools)
     executor = ToolNode(tools, handle_tool_errors=False)
@@ -88,8 +103,15 @@ def build_agent(model, *, max_turns=6, max_calls=4, tool_timeout=10, max_bytes=4
         turn = state.get("turns", 0) + 1
         if turn > max_turns:
             raise RuntimeError("Model turn limit reached")
-        reply = await bound.ainvoke(state["messages"])
-        return {"messages": [reply], "turns": turn}
+        messages = [SystemMessage(content=_SYSTEM_PROMPT), *state["messages"]]
+        for attempt in range(max_protocol_retries + 1):
+            try:
+                kwargs = {"temperature": 0.2} if attempt > 0 else {}
+                reply = await bound.ainvoke(messages, **kwargs)
+                return {"messages": [reply], "turns": turn}
+            except ProtocolError:
+                if attempt == max_protocol_retries:
+                    raise
 
     async def execute(state: AgentState):
         count = state.get("calls", 0) + 1
