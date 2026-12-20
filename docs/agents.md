@@ -40,12 +40,12 @@ print(reply.content)
 
 ## Run a graph
 
-The [calculator](../examples/calculator_graph.py) uses a model node and a tool node. From `agentic-adapter/` run `python examples/calculator_graph.py` or reuse the example graph in an application.
+The [calculator](../examples/langgraph/calculator_graph.py) uses a model node and a tool node. From `agentic-adapter/` run `python examples/langgraph/calculator_graph.py` or reuse the example graph in an application.
 
 ```python
 import asyncio
 import os
-from examples.calculator_graph import build_agent
+from examples.langgraph.calculator_graph import build_agent
 from langchain_opengp import ChatOpenGP
 
 model = ChatOpenGP(
@@ -74,6 +74,25 @@ The model node increments the turn counter and calls `bound.ainvoke`. LangGraphâ
 | `tool_timeout` | 10 seconds | Cancels the awaited tool operation on timeout. Blocking external work may need separate isolation. |
 | `max_bytes` | 4096 | Rejects oversized UTF-8 results before feeding them back. |
 | `Factors` | Two strict integers | Allows only `a` and `b`, each between âˆ’1 billion and 1 billion inclusive. |
+
+## More examples
+
+Additional scripts in `examples/` exercise different parts of the adapter and LangGraph integration using local, offline-safe tools:
+
+| Example | Purpose | Requires `tool_protocol="native"` |
+| --- | --- | --- |
+| [basic_chat.py](../examples/basic_chat.py) | Sync `invoke`, token `stream`, sampling options and multi-turn history | No |
+| [calculator_graph.py](../examples/langgraph/calculator_graph.py) | Single-tool LangGraph `ToolNode` with strict Pydantic validation and budgets | Yes |
+| [multi_tool_agent.py](../examples/langgraph/multi_tool_agent.py) | Multiple bound tools (`convert_temperature`, `lookup_order`, `calculate_discount`) with per-tool schema policy | Yes |
+| [streaming_memory_chat.py](../examples/langgraph/streaming_memory_chat.py) | Multi-turn conversation with `MemorySaver` checkpointing and `astream(..., stream_mode="messages")` | No |
+| [human_in_the_loop.py](../examples/langgraph/human_in_the_loop.py) | `MemorySaver` with `interrupt_before=["tools"]` to approve a tool call before execution | Yes |
+| [conditional_router.py](../examples/langgraph/conditional_router.py) | Multi-node classification and conditional branching workflow | No |
+
+Run any example from `agentic-adapter/` with `OPENGP_MODEL` (and `OPENGP_BASE_URL` if not `http://127.0.0.1:8080/v1`) set:
+
+```sh
+python examples/langgraph/multi_tool_agent.py
+```
 
 ## Add an application tool
 

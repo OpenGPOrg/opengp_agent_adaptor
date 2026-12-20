@@ -95,6 +95,6 @@ A normal final response has `finish_reason="stop"` and no calls. The Qwen templa
 | [messages.py](../src/langchain_opengp/messages.py) | Role mapping, history checks, call decoding and usage metadata |
 | [streaming.py](../src/langchain_opengp/streaming.py) | SSE event handling, fragmented calls and terminal validation |
 | [errors.py](../src/langchain_opengp/errors.py) | Public exception hierarchy |
-| [calculator_graph.py](../examples/calculator_graph.py) | Example orchestration, budgets and local tool execution |
+| [calculator_graph.py](../examples/langgraph/calculator_graph.py) | Example orchestration, budgets and local tool execution |
 
 In the engine, inspect `src/perception/prompt_template.cpp` for tool rendering and `src/server/tool_parser.cpp` for recognition of generated requests. The parser can accept bare JSON and repair some malformed syntax. A structured response is a request for application review, never proof of user authorization.

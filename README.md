@@ -25,10 +25,11 @@ export OPENGP_BASE_URL=http://127.0.0.1:8080/v1
 curl -fsS "$OPENGP_BASE_URL/models"
 export OPENGP_MODEL=qwen2.5-1.5b-instruct-q4_k_m.gguf
 python scripts/probe.py
-python examples/calculator_graph.py
+python examples/basic_chat.py
+python examples/langgraph/calculator_graph.py
 ```
 
-Replace the example filename with the ID returned by the head. The probe checks the health and model endpoints, offers a harmless inventory tool, then checks that the model repeats its randomly generated count. A missing structured call is inconclusive. Model behavior, template support and available context all matter. The calculator example uses a LangGraph [ToolNode](https://docs.langchain.com/oss/python/langchain/tools) with strict input validation, a single allowed tool and explicit budgets.
+Replace the example filename with the ID returned by the head. The probe checks the health and model endpoints, offers a harmless inventory tool, then checks that the model repeats its randomly generated count. A missing structured call is inconclusive. Model behavior, template support and available context all matter. The calculator example uses a LangGraph [ToolNode](https://docs.langchain.com/oss/python/langchain/tools) with strict input validation, a single allowed tool and explicit budgets. More LangGraph examples (multi-tool routing, memory streaming, human-in-the-loop approval and conditional workflows) live under `examples/langgraph/` and are listed in [agent development](docs/agents.md).
 
 ## Use ChatOpenGP
 
